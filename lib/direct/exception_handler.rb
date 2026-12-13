@@ -24,14 +24,14 @@ module Direct
 
     # This will find the first handler given to `monitor` which matches
     # the provided exception's class and will execute it with the
-    # deferred object, the exception object, and any given object to the
-    # deferred object.
-    def call(deferred, exception, object)
+    # deferred object, the exception object, any given object to the
+    # deferred object, and any additional arguments given to it.
+    def call(deferred, exception, object, *args, **kwargs)
       exception_class = exception.class
 
       # Fast path: exact class match
       result = @handlers.find { |keys, _| keys.include?(exception_class) }
-      return result.last.call(deferred, exception, object) if result
+      return result.last.call(deferred, exception, object, *args, **kwargs) if result
 
       # Slow path: inheritance check
       result = @handlers.find do |keys, _|
@@ -39,7 +39,7 @@ module Direct
       end
 
       if result
-        result.last.call(deferred, exception, object)
+        result.last.call(deferred, exception, object, *args, **kwargs)
       else
         raise "No handler for this exception: #{exception_class}!"
       end
