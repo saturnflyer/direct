@@ -84,6 +84,32 @@ DeferrableClass.new.direct(:success){|instance, *data|
 
 Your blocks will always receive the object itself as the first argument.
 
+You can use the same block for more than one name:
+
+```ruby
+DeferrableClass.new.direct(:success, :failure){ |instance, *data|
+  STDOUT.puts data
+}.save
+```
+
+Or provide an object that responds to `call` as the last argument:
+
+```ruby
+DeferrableClass.new.direct(:success, :failure, callable).save
+```
+
+If your block needs to know which name it was run for, add the `direction` keyword:
+
+```ruby
+DeferrableClass.new.direct(:success, :failure){ |instance, *data, direction:|
+  STDOUT.puts "#{direction}: #{data}"
+}.save
+```
+
+Only blocks and callables that name the `direction` keyword will receive it. Blocks given to `exception` do not.
+
+The `when` method is an alias for `direct`, so you can use whichever reads better.
+
 If you want to have a better API, just make it your own:
 
 ```ruby
