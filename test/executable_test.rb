@@ -70,6 +70,14 @@ class ExecutableTest < Minitest::Test
 
     assert_equal([{args: ["some", "args"], kwargs: {and: "more"}}], deferred.value)
   end
+
+  def test_that_it_passes_additional_args_to_the_exception_block
+    deferred = NotNow.new
+      .do_more(-> { raise StandardError, "oopsie!" })
+      .exception { |deferred, exception, object, *args, **kwargs| [exception.message, args, kwargs] }
+
+    assert_equal([["oopsie!", ["some", "args"], {and: "more"}]], deferred.value)
+  end
 end
 
 class ExecutableTestWithBlocks < Minitest::Test

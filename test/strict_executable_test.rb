@@ -64,4 +64,12 @@ class StrictExecutableTest < Minitest::Test
 
     assert_equal([{args: ["one", "two"], kwargs: {this: "this", that: "that"}}], deferred.value)
   end
+
+  def test_that_it_passes_additional_args_to_an_inherited_exception_block
+    deferred = Later.new
+      .do_more(-> { raise ArgumentError, "oopsie!" })
+      .exception(StandardError) { |deferred, exception, object, *args, **kwargs| [exception.message, args, kwargs] }
+
+    assert_equal([["oopsie!", ["one", "two"], {this: "this", that: "that"}]], deferred.value)
+  end
 end
