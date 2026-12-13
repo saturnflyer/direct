@@ -86,10 +86,33 @@ module Direct
   #   puts "it failed!"
   # }.do_it
   #
+  # Give multiple keys to use the same block for each of them.
+  #
+  # object.direct(:success, :failure){|obj| puts "it finished!" }
+  #
+  # You may provide an object which responds to "call" as the last argument
+  # instead of a block.
+  #
+  # object.direct(:success, :failure, callable)
+  #
   # Your blocks will *always* receive the object itself as the first argument.
   #
-  def direct(key, callable = nil, &block)
-    __directions.store(key, callable || block)
+  # Name the "direction" keyword in your block to receive the key it was run for.
+  #
+  # object.direct(:success, :failure){|obj, direction:| puts direction }
+  #
+  # This will raise an ArgumentError if there is no callable and no block.
+  #
+  def direct(key, *keys, &block)
+    callable = keys.pop if keys.last.nil? || keys.last.respond_to?(:call)
+    callable ||= block
+    keys.unshift(key)
+
+    unless callable
+      raise ArgumentError, "No callable or block was given for #{keys.map(&:inspect).join(", ")}."
+    end
+
+    keys.each { |name| __directions.store(name, callable) }
     self
   end
   alias_method :when, :direct
@@ -106,12 +129,15 @@ module Direct
   # This will raise an error if the provided key is not found
   #
   # The current value for self will be sent as the first argument to the block
-  def as_directed(key, ...)
+  def as_directed(key, *args, **kwargs, &block)
     return if allow_missing_directions? && __directions.empty?
 
     # Fast path: check if key exists before rescue handling
     if __directions.key?(key)
-      return __directions.fetch(key).map { |block| block.call(self, ...) }
+      return __directions.fetch(key).map do |callable|
+        options = __apply_direction(callable, key, **kwargs)
+        callable.call(self, *args, **options, &block)
+      end
     end
 
     return if allow_missing_directions?
@@ -126,5 +152,27 @@ module Direct
 
   def __directions
     @__directions ||= Group.new
+  end
+
+  # Return the options to send to the callable. The direction is added only
+  # for a callable which names the "direction" keyword, and never replaces a
+  # "direction" already in the options.
+  def __apply_direction(callable, direction, **options)
+    parameters = case callable
+    when Proc, Method
+      callable.parameters
+    else
+      # The callable may define its own "method", so use the one from Kernel.
+      Kernel.instance_method(:method).bind_call(callable, :call).parameters
+    end
+
+    if parameters.include?([:key, :direction]) || parameters.include?([:keyreq, :direction])
+      {direction: direction, **options}
+    else
+      options
+    end
+  rescue NameError
+    # The callable responds to "call" without defining it.
+    options
   end
 end

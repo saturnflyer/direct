@@ -125,3 +125,32 @@ class ExecutableTestWithBlocks < Minitest::Test
     assert_equal(["oopsie!"], deferred.value)
   end
 end
+
+class ExecutableDirectionTest < Minitest::Test
+  def perform(&block)
+    Direct.defer(&block)
+      .direct(:success, :failure, :exception, ->(_, result, _, direction:) { [direction, result] })
+      .value
+  end
+
+  def test_that_one_callable_handles_success
+    assert_equal([[:success, "yes"]], perform { "yes" })
+  end
+
+  def test_that_one_callable_handles_failure
+    assert_equal([[:failure, false]], perform { false })
+  end
+
+  def test_that_one_callable_handles_an_exception
+    error = StandardError.new("oopsie!")
+
+    assert_equal([[:exception, error]], perform { raise error })
+  end
+
+  def test_that_success_and_failure_receive_the_direction
+    report = ->(_, _, _, direction:) { direction }
+
+    assert_equal([:success], Direct.defer { true }.success(report).value)
+    assert_equal([:failure], Direct.defer { false }.failure(report).value)
+  end
+end
