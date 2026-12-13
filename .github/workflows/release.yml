@@ -1,0 +1,24 @@
+name: Release gem to RubyGems.org
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Test without publishing to RubyGems"
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  release:
+    uses: SOFware/reissue/.github/workflows/shared-ruby-gem-release.yml@main
+    # The shared workflow has a different owner, so it only gets the
+    # permissions given here.
+    permissions:
+      id-token: write
+      contents: write
+      pull-requests: write
+    with:
+      dry_run: ${{ inputs.dry_run }}
+      ruby_version: "4.0"
+      generate_checksum: true
